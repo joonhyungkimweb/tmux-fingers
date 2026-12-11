@@ -104,8 +104,8 @@ module Fingers::Commands
       end
 
       handle_input
-      process_result
       teardown
+      process_result
     end
 
     private def patterns_from_options(pattern_names_option : String)
@@ -172,8 +172,11 @@ module Fingers::Commands
     end
 
     private def show_hints
-      # Match both dimensions before drawing, even for short ASCII rows.
-      # Resizing a rendered replica during swap-pane can reflow its grid.
+      # A zoomed swap can change copy-mode's viewport. Read it before swapping.
+      pane_contents
+
+      # The scratch window must fit the whole pane without an extra border row.
+      tmux.set_window_option(fingers_window.window_id, "pane-border-status", "off")
       tmux.resize_window(
         fingers_window.window_id,
         target_pane.pane_width,
@@ -239,6 +242,7 @@ module Fingers::Commands
       restore_last_pane
       restore_last_key_table
       restore_options
+      tmux.restore_scroll_position(target_pane)
     end
 
     private getter target_pane : Tmux::Pane do

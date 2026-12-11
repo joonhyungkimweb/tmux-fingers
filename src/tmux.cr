@@ -12,7 +12,7 @@ def to_tmux_number(value)
 end
 
 def to_tmux_nullable_number(value)
-  "\#{?#{value},\#{#{value}},null}"
+  "\#{?\#{!=:\#{#{value}},},\#{#{value}},null}"
 end
 
 def to_tmux_bool(value)
@@ -203,13 +203,25 @@ class Tmux
     exec(["resize-window", "-t", window_id, "-x", width.to_s, "-y", height.to_s].join(' '))
   end
 
+  def restore_scroll_position(pane : Pane)
+    previous = pane.scroll_position
+    return if previous.nil?
+
+    current = find_pane_by_id(pane.pane_id).try(&.scroll_position)
+    return if current.nil? || current == previous
+
+    delta = previous - current
+    direction = delta > 0 ? "scroll-up" : "scroll-down"
+    exec("send-keys -t '#{pane.pane_id}' -N #{delta.abs} -X #{direction}")
+  end
+
   # TODO: this command is version dependant D:
   def resize_pane(pane_id, width, height)
     exec(["resize-pane", "-t", pane_id, "-x", width.to_s, "-y", height.to_s].join(' '))
   end
 
-  def set_window_option(name, value)
-    exec(["set-window-option", name, value].join(' '))
+  def set_window_option(window_id, name, value)
+    exec(Process.quote(["set-window-option", "-t", window_id, name, value]))
   end
 
   def set_key_table(table)
